@@ -257,7 +257,8 @@ impl WarmupSchedulerService {
                 }
             }
             Err(err) => {
-                self.handle_failure(account, settings, now, &message, &err.to_string())
+                let err_text = err.to_string();
+                self.handle_failure(account, settings, now, &message, &err_text)
                     .await;
             }
         }
@@ -274,7 +275,8 @@ impl WarmupSchedulerService {
         err: &str,
     ) {
         let next_retry = account.warmup_retry_count.saturating_add(1);
-        let (next_warmup_at, retry_count) = if next_retry <= settings.max_retries {
+        let max_retries = settings.max_retries.min(i32::MAX as u32) as i32;
+        let (next_warmup_at, retry_count) = if next_retry <= max_retries {
             (
                 Some(now + chrono::Duration::seconds(settings.retry_backoff_secs as i64)),
                 next_retry,
