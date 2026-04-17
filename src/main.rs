@@ -71,6 +71,7 @@ async fn main() {
         pool.clone(),
         driver.clone(),
     ));
+    let settings_store = Arc::new(store::settings_store::SettingsStore::new(pool.clone()));
 
     let account_svc = Arc::new(service::account::AccountService::new(
         account_store.clone(),
@@ -99,6 +100,19 @@ async fn main() {
         async move { poller.run().await }
     });
 
+    let warmup_scheduler = Arc::new(service::warmup_scheduler::WarmupSchedulerService::new(
+        account_store.clone(),
+        account_svc.clone(),
+        cache.clone(),
+        settings_store.clone(),
+        token_tester.clone(),
+        cfg.warmup.clone(),
+    ));
+    tokio::spawn({
+        let scheduler = warmup_scheduler.clone();
+        async move { scheduler.run().await }
+    });
+
     let app = handler::router::build_router(
         &cfg,
         gateway_svc,
@@ -107,6 +121,7 @@ async fn main() {
         token_store,
         oauth_flow_svc,
         telemetry_svc,
+        settings_store,
     );
 
     let addr = format!("{}:{}", cfg.server.host, cfg.server.port);
