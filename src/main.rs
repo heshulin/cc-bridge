@@ -71,6 +71,7 @@ async fn main() {
         pool.clone(),
         driver.clone(),
     ));
+    let settings_store = Arc::new(store::settings_store::SettingsStore::new(pool.clone()));
 
     // 一次性清理：Phase 1 之前旧限流路径写入的残留字段（status='active' 账号上的
     // rate_limited_at / rate_limit_reset_at / disable_reason）。幂等，每次启动执行。
@@ -100,6 +101,18 @@ async fn main() {
     let token_tester = Arc::new(service::oauth::TokenTester::new());
     let oauth_flow_svc = Arc::new(service::oauth_flow::OAuthFlowService::new());
 
+    let warmup_scheduler = Arc::new(service::warmup_scheduler::WarmupSchedulerService::new(
+        account_store.clone(),
+        account_svc.clone(),
+        cache.clone(),
+        settings_store.clone(),
+        token_tester.clone(),
+        cfg.warmup.clone(),
+    ));
+    tokio::spawn({
+        let scheduler = warmup_scheduler.clone();
+        async move { scheduler.run().await }
+    });
     let app = handler::router::build_router(
         &cfg,
         gateway_svc,
@@ -108,6 +121,7 @@ async fn main() {
         token_store,
         oauth_flow_svc,
         telemetry_svc,
+        settings_store,
     );
 
     let addr = format!("{}:{}", cfg.server.host, cfg.server.port);

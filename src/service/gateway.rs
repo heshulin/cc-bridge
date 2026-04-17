@@ -596,10 +596,7 @@ mod tests {
                 .await
                 .unwrap()
         );
-        assert!(
-            !slot_is_free(&cache, key).await,
-            "acquire 之后槽位应被占用"
-        );
+        assert!(!slot_is_free(&cache, key).await, "acquire 之后槽位应被占用");
 
         let holder = SlotHolder::new(cache.clone(), key.into());
         drop(holder);
@@ -624,10 +621,7 @@ mod tests {
         holder.disarm();
         settle().await;
 
-        assert!(
-            !slot_is_free(&cache, key).await,
-            "disarm 不应触发释放"
-        );
+        assert!(!slot_is_free(&cache, key).await, "disarm 不应触发释放");
         // 兜底清理
         cache.release_slot(key).await;
     }
@@ -698,10 +692,7 @@ mod tests {
 
     impl Stream for ReadyStream {
         type Item = u32;
-        fn poll_next(
-            mut self: Pin<&mut Self>,
-            _cx: &mut Context<'_>,
-        ) -> Poll<Option<Self::Item>> {
+        fn poll_next(mut self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
             if self.remaining == 0 {
                 Poll::Ready(None)
             } else {
@@ -719,10 +710,7 @@ mod tests {
 
     impl Stream for ChanStream {
         type Item = u32;
-        fn poll_next(
-            mut self: Pin<&mut Self>,
-            cx: &mut Context<'_>,
-        ) -> Poll<Option<Self::Item>> {
+        fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
             match self.rx.poll_recv(cx) {
                 Poll::Pending => Poll::Pending,
                 Poll::Ready(None) => Poll::Ready(None),
@@ -779,10 +767,7 @@ mod tests {
 
         // 读到 None（流耗尽）之前，槽位必须持续被持有
         while wrapper.as_mut().next().await.is_some() {
-            assert!(
-                !slot_is_free(&cache, key).await,
-                "流未结束期间槽位不能释放"
-            );
+            assert!(!slot_is_free(&cache, key).await, "流未结束期间槽位不能释放");
         }
 
         // 这里流已返回 None；但 SlotHolder 仍在 wrapper 里没 drop
@@ -794,10 +779,7 @@ mod tests {
         drop(wrapper);
         settle().await;
 
-        assert!(
-            slot_is_free(&cache, key).await,
-            "wrapper drop 后槽位应释放"
-        );
+        assert!(slot_is_free(&cache, key).await, "wrapper drop 后槽位应释放");
     }
 
     #[tokio::test]
@@ -900,10 +882,7 @@ mod tests {
         cache.release_slot(key).await;
         drop(streams);
         settle().await;
-        assert!(
-            slot_is_free(&cache, key).await,
-            "全部流 drop 后槽位应归零"
-        );
+        assert!(slot_is_free(&cache, key).await, "全部流 drop 后槽位应归零");
     }
 
     /// 验证 pin_project 的透明性 + 异步 poll 行为：使用 ChanStream 让 poll_next

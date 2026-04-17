@@ -104,6 +104,10 @@ impl AccountService {
         self.store.update(&normalized).await
     }
 
+    pub async fn clear_warmup_state(&self, id: i64) -> Result<(), AppError> {
+        self.store.clear_warmup_state(id).await
+    }
+
     pub async fn delete_account(&self, id: i64) -> Result<(), AppError> {
         self.store.delete(id).await
     }
@@ -249,8 +253,7 @@ impl AccountService {
         // 1) 60s 内有成功查询 → 直接复用 DB 数据，不打上游。
         if let Some(fetched_at) = account.usage_fetched_at {
             let age = Utc::now().signed_duration_since(fetched_at);
-            if age.num_seconds() >= 0
-                && age.to_std().map(|d| d < USAGE_FRESH_TTL).unwrap_or(false)
+            if age.num_seconds() >= 0 && age.to_std().map(|d| d < USAGE_FRESH_TTL).unwrap_or(false)
             {
                 info!(
                     "refresh_usage: account {} → cache hit (age={}s, ttl=60s)",
